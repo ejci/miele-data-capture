@@ -82,6 +82,17 @@ describe('Miele API', () => {
     });
   });
 
+  it('drops every form of the "no value" temperature', async () => {
+    const temperature = [-32768, -32766, -3276800, -3276600, 6000].map((value_raw) => ({ value_raw }));
+    axios.get.mockImplementationOnce(async () => ({ data: { '1234': { state: { temperature } } } }))
+      .mockImplementationOnce(async () => ({ data: [] }));
+    await miele.loadTokens();
+
+    const [device] = await miele.fetchDevices();
+
+    expect(device.temperature).toEqual([null, null, null, null, 60]);
+  });
+
   it('leaves out elapsed and remaining time when an appliance is off', async () => {
     const devices = { '1234': { state: { status: { value_raw: 1 }, remainingTime: [0, 10], elapsedTime: [2, 54] } } };
     axios.get.mockImplementationOnce(async () => ({ data: devices }))

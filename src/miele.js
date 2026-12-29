@@ -148,11 +148,14 @@ const makeAuthenticatedRequest = async (url) => {
 // [hours, minutes] to seconds
 const parseTime = (arr) => (Array.isArray(arr) && arr.length >= 2) ? (arr[0] * 3600 + arr[1] * 60) : undefined;
 
-// Temperatures arrive per zone in hundredths of a degree; -32768 and -32766 mean "no value"
-const NO_TEMPERATURE = [-32768, -32766];
+// Temperatures arrive per zone in hundredths of a degree. -32768 and -32766 mean "no value",
+// and show up either as the raw number or only after dividing by 100.
+const NO_TEMPERATURE = [-32768, -32766, -327.68, -327.66];
 const parseTemperatures = (zones) => (Array.isArray(zones) ? zones : []).map((zone) => {
   const raw = zone?.value_raw;
-  return typeof raw === 'number' && !NO_TEMPERATURE.includes(raw) ? raw / 100 : null;
+  if (typeof raw !== 'number') return null;
+  const degrees = raw / 100;
+  return NO_TEMPERATURE.includes(raw) || NO_TEMPERATURE.includes(degrees) ? null : degrees;
 });
 
 const STATUS_OFF = 1;

@@ -46,17 +46,20 @@ export const loadTokens = async () => {
 };
 
 export const saveTokens = async (tokens) => {
+  // Add custom timestamp for our own tracking
+  const tokenData = {
+    ...tokens,
+    obtained_at: Date.now(),
+  };
+  // Keep the tokens in memory even if the write fails: a rotated refresh token
+  // would otherwise be lost.
+  currentTokens = tokenData;
   try {
-    // Add custom timestamp for our own tracking
-    const tokenData = {
-      ...tokens,
-      obtained_at: Date.now(),
-    };
+    await fs.mkdir(path.dirname(TOKEN_FILE_PATH), { recursive: true });
     await fs.writeFile(TOKEN_FILE_PATH, JSON.stringify(tokenData, null, 2), 'utf-8');
-    currentTokens = tokenData;
     logger.info('Tokens saved successfully to data/token.json');
   } catch (error) {
-    logger.error({ err: error }, 'Failed to save tokens to data/token.json');
+    logger.error({ err: error }, 'Failed to save tokens to data/token.json. They will be lost on restart.');
   }
 };
 
@@ -103,6 +106,9 @@ export const refreshTokens = async () => {
     return response.data;
   } catch (error) {
     logger.error({ err: error, responseData: error.response?.data }, 'Failed to refresh tokens');
+    if (error.response?.data?.error === 'invalid_grant') {
+      currentTokens = null;
+    }
     throw error;
   }
 };

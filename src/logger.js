@@ -17,7 +17,24 @@ import pino from 'pino';
  * (The `npm run dev` script usually does this automatically.)
  */
 
+/**
+ * Keeps only safe error fields. HTTP client errors carry the whole request
+ * (Authorization header, client secret, refresh token), which must not be logged.
+ */
+export const serializeError = (err) => {
+    if (typeof err !== 'object' || err === null) return err;
+    return {
+        type: err.constructor?.name,
+        message: err.message,
+        stack: err.stack,
+        code: err.code,
+        status: err.response?.status
+    };
+};
+
 export const logger = pino({
+    serializers: { err: serializeError },
+
     /** Read log level from env; fall back to 'info' for production safety. */
     level: process.env.MIELE_LOG_LEVEL || 'info',
 

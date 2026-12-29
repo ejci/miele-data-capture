@@ -21,7 +21,8 @@ jest.unstable_mockModule('axios', () => ({
 jest.unstable_mockModule('fs/promises', () => ({
   default: {
     readFile: jest.fn().mockResolvedValue(JSON.stringify({ access_token: '123', refresh_token: '456', obtained_at: Date.now(), expires_in: 3600 })),
-    writeFile: jest.fn().mockResolvedValue()
+    writeFile: jest.fn().mockResolvedValue(),
+    mkdir: jest.fn().mockResolvedValue()
   }
 }));
 
@@ -51,6 +52,15 @@ describe('Miele API', () => {
     expect(tokens.access_token).toBe('123');
   });
   
+  it('keeps new tokens in memory when saving them fails', async () => {
+    const fs = (await import('fs/promises')).default;
+    fs.writeFile.mockRejectedValueOnce(new Error('disk full'));
+    axios.post.mockResolvedValueOnce({ data: { access_token: 'new', refresh_token: 'rotated' } });
+    await miele.exchangeCodeForTokens('code123');
+    await miele.refreshTokens();
+    expect(axios.post.mock.calls[1][1]).toContain('refresh_token=rotated');
+  });
+
   it('fetches devices and maps them correctly', async () => {
     await miele.loadTokens(); // Sets internal state
     const devices = await miele.fetchDevices();

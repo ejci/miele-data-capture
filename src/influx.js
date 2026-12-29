@@ -83,7 +83,9 @@ export const pushDeviceData = (deviceData) => {
     }
 
     writeApi.writePoint(point);
-    writeApi.flush();
+    Promise.resolve(writeApi.flush()).catch(err => {
+      logger.error({ err }, 'Failed to flush device data to InfluxDB');
+    });
     logger.debug({ appliance_id: deviceData.appliance_id }, 'Data pushed to InfluxDB');
   } catch (error) {
     logger.error({ err: error }, 'Failed to push device data to InfluxDB');
@@ -106,7 +108,9 @@ export const pushErrorData = (context, errorMessage) => {
       .tag('context', context)
       .stringField('message', errorMessage);
     writeApi.writePoint(point);
-    writeApi.flush();
+    Promise.resolve(writeApi.flush()).catch(err => {
+      logger.error({ err }, 'Failed to flush error point to InfluxDB');
+    });
   } catch (err) {
     logger.error({ err }, 'Failed to log error to InfluxDB');
   }

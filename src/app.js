@@ -40,6 +40,13 @@ const startPollingLoop = () => {
     } catch (error) {
       logger.error({ err: error }, 'Error during polling loop');
       pushErrorData('pollingLoop', error.message);
+      if (error.response?.data?.error === 'invalid_grant') {
+        logger.warn(`Authentication token is invalid or expired. Polling paused. Please re-authenticate at http://localhost:${config.miele.port}`);
+        if (global.pollingInterval) {
+          clearInterval(global.pollingInterval);
+          global.pollingInterval = null;
+        }
+      }
     }
   };
 

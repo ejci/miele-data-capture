@@ -32,21 +32,25 @@ export const pushDeviceData = (deviceData) => {
 
     if (deviceData.deviceType) point.stringField('deviceType', deviceData.deviceType);
 
-    if (deviceData.status !== undefined) point.intField('status', deviceData.status);
-    if (deviceData.status_localized) point.stringField('status_localized', deviceData.status_localized);
-    
-    if (deviceData.programType !== undefined) point.intField('programType', deviceData.programType);
-    if (deviceData.programType_localized) point.stringField('programType_localized', deviceData.programType_localized);
-    
-    if (deviceData.programPhase !== undefined) point.intField('programPhase', deviceData.programPhase);
-    if (deviceData.programPhase_localized) point.stringField('programPhase_localized', deviceData.programPhase_localized);
-    
-    // Time values are already in seconds, just check if it's a number
-    if (typeof deviceData.remainingTime === 'number') {
-       point.intField('remainingTime', deviceData.remainingTime);
+    // The API sends null for values an appliance does not have, so skip those too
+    for (const key of ['status', 'programType', 'programPhase', 'programId', 'spinningSpeed', 'dryingStep',
+      'remainingTime', 'elapsedTime', 'startTime']) {
+      if (typeof deviceData[key] === 'number') point.intField(key, deviceData[key]);
     }
-    if (typeof deviceData.elapsedTime === 'number') {
-       point.intField('elapsedTime', deviceData.elapsedTime);
+
+    for (const key of ['status_localized', 'programType_localized', 'programPhase_localized', 'programId_localized']) {
+      if (deviceData[key]) point.stringField(key, deviceData[key]);
+    }
+
+    for (const key of ['signalInfo', 'signalFailure', 'signalDoor', 'fullRemoteControl', 'smartGrid', 'mobileStart']) {
+      if (typeof deviceData[key] === 'boolean') point.booleanField(key, deviceData[key]);
+    }
+
+    // One field per temperature zone, e.g. temperature_1
+    for (const key of ['temperature', 'targetTemperature', 'coreTemperature', 'coreTargetTemperature']) {
+      (deviceData[key] || []).forEach((value, i) => {
+        if (typeof value === 'number') point.floatField(`${key}_${i + 1}`, value);
+      });
     }
 
     if (deviceData.ecoFeedback) {

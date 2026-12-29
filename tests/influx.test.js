@@ -74,4 +74,16 @@ describe('Influx', () => {
     expect(pointArg.fields.fillingLevel_detergent).toBe(80);
     expect(pointArg.fields.fillingLevel_doorOpen).toBe(false);
   });
+
+  it('writes new fields and skips missing values', () => {
+    influx.initInflux();
+    influx.pushDeviceData({
+      appliance_id: '1234', programPhase: null, programId: 1, temperature: [4, null], signalDoor: false
+    });
+
+    const writeApi = new influxClient.InfluxDB().getWriteApi();
+    const { fields } = writeApi.writePoint.mock.calls[0][0];
+
+    expect(fields).toEqual({ programId: 1, temperature_1: 4, signalDoor: false });
+  });
 });

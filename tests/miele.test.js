@@ -61,6 +61,39 @@ describe('Miele API', () => {
     expect(axios.post.mock.calls[1][1]).toContain('refresh_token=rotated');
   });
 
+  it('maps bulk filling levels and new fields', async () => {
+    const devices = { '1234': { state: {
+      ProgramID: { value_raw: 1, value_localized: 'Cottons' },
+      temperature: [{ value_raw: 400 }, { value_raw: -32768 }],
+      startTime: [1, 30],
+      signalDoor: false
+    } } };
+    const levels = [{ deviceId: '1234', fillingLevels: { twinDosContainer1FillingLevel: 63, saltFillingLevel: null } }];
+    axios.get.mockImplementationOnce(async () => ({ data: devices }))
+      .mockImplementationOnce(async () => ({ data: levels }));
+    await miele.loadTokens();
+
+    const [device] = await miele.fetchDevices();
+
+    expect(axios.get.mock.calls[1][0]).toMatch(/\/devices\/fillingLevels$/);
+    expect(device.fillingLevels).toEqual({ twinDosContainer1FillingLevel: 63 });
+    expect(device).toMatchObject({
+      programId: 1, programId_localized: 'Cottons', temperature: [4, null], startTime: 5400, signalDoor: false
+    });
+  });
+
+  it('leaves out elapsed and remaining time when an appliance is off', async () => {
+    const devices = { '1234': { state: { status: { value_raw: 1 }, remainingTime: [0, 10], elapsedTime: [2, 54] } } };
+    axios.get.mockImplementationOnce(async () => ({ data: devices }))
+      .mockImplementationOnce(async () => ({ data: [] }));
+    await miele.loadTokens();
+
+    const [device] = await miele.fetchDevices();
+
+    expect(device.remainingTime).toBeUndefined();
+    expect(device.elapsedTime).toBeUndefined();
+  });
+
   it('fetches devices and maps them correctly', async () => {
     await miele.loadTokens(); // Sets internal state
     const devices = await miele.fetchDevices();

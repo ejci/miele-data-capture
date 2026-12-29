@@ -6,8 +6,11 @@ Application to track state changes and statuses of Miele appliances by polling t
 
 The application collects rich device telemetry and pushes the following data to InfluxDB:
 - **Device Identifiers**: `deviceType`, `model_name` (augmented with `techType`), and `appliance_id`.
-- **States & Programs**: Raw numeric IDs and localized string labels for Status, Program Type, and Program Phase.
-- **Timers**: `remainingTime` and `elapsedTime` are automatically aggregated into total seconds.
+- **States & Programs**: Raw numeric IDs and localized string labels for Status, Program, Program Type, and Program Phase.
+- **Timers**: `remainingTime`, `elapsedTime` and `startTime` (delayed start) are converted into total seconds. Elapsed and remaining time are left out while an appliance is off.
+- **Temperatures**: `temperature`, `targetTemperature`, `coreTemperature` and `coreTargetTemperature` in degrees, one field per zone (e.g. `temperature_1`).
+- **Settings**: `spinningSpeed` and `dryingStep`.
+- **Flags**: `signalInfo`, `signalFailure`, `signalDoor`, `fullRemoteControl`, `smartGrid` and `mobileStart`.
 - **EcoFeedback**: Full capture of energy/water consumption feedback data.
 - **Filling Levels**: Device ingredient levels (e.g., TwinDos, Rinse Aid, salt). Empty or null values are automatically filtered.
 

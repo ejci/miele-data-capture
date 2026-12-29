@@ -145,31 +145,44 @@ const makeAuthenticatedRequest = async (url) => {
   }
 };
 
+// [hours, minutes] to seconds
+const parseTime = (arr) => (Array.isArray(arr) && arr.length >= 2) ? (arr[0] * 3600 + arr[1] * 60) : undefined;
+
+// Temperatures arrive per zone in hundredths of a degree; -32768 and -32766 mean "no value"
+const NO_TEMPERATURE = [-32768, -32766];
+const parseTemperatures = (zones) => (Array.isArray(zones) ? zones : []).map((zone) => {
+  const raw = zone?.value_raw;
+  return typeof raw === 'number' && !NO_TEMPERATURE.includes(raw) ? raw / 100 : null;
+});
+
+const STATUS_OFF = 1;
+
+// One call returns the filling levels of all appliances, keyed here by appliance id
+const fetchFillingLevels = async () => {
+  try {
+    const entries = await makeAuthenticatedRequest(`${API_BASE_URL}/devices/fillingLevels`);
+    return Object.fromEntries((Array.isArray(entries) ? entries : []).map(({ deviceId, fillingLevels }) => [
+      deviceId,
+      Object.fromEntries(Object.entries(fillingLevels || {}).filter(([, value]) => value !== null))
+    ]));
+  } catch (err) {
+    // Filling levels are optional, but a dead refresh token must still stop polling
+    if (err.response?.data?.error === 'invalid_grant') throw err;
+    logger.debug({ err }, 'Could not fetch filling levels');
+    return {};
+  }
+};
+
 export const fetchDevices = async () => {
   const url = `${API_BASE_URL}/devices`;
   try {
     const devicesMap = await makeAuthenticatedRequest(url);
+    const allFillingLevels = await fetchFillingLevels();
     const result = [];
     for (const [id, data] of Object.entries(devicesMap)) {
       const state = data.state || {};
       const ident = data.ident || {};
-
-      let fillingLevels = {};
-      try {
-        // Fetch filling levels from specific endpoint
-        const rawFillingLevels = await makeAuthenticatedRequest(`${API_BASE_URL}/devices/${id}/fillingLevels`);
-        if (rawFillingLevels) {
-          for (const [key, value] of Object.entries(rawFillingLevels)) {
-            if (value !== null) {
-              fillingLevels[key] = value;
-            }
-          }
-        }
-        logger.debug({ appliance_id: id, fillingLevels }, 'Filling levels fetched');
-      } catch (err) {
-        // If not available, fallback or ignore
-        logger.debug({ appliance_id: id, err }, 'Could not fetch filling levels');
-      }
+      const fillingLevels = allFillingLevels[id] || {};
 
       const status = state.status?.value_raw;
       const status_localized = state.status?.value_localized;
@@ -180,10 +193,11 @@ export const fetchDevices = async () => {
       const programPhase = state.programPhase?.value_raw;
       const programPhase_localized = state.programPhase?.value_localized;
 
-      // Transform time arrays [hours, minutes] to seconds
-      const parseTime = (arr) => (Array.isArray(arr) && arr.length >= 2) ? (arr[0] * 3600 + arr[1] * 60) : undefined;
-      const remainingTime = parseTime(state.remainingTime);
-      const elapsedTime = parseTime(state.elapsedTime);
+      // Some appliances keep reporting the last cycle's times after being switched off
+      const isOff = status === STATUS_OFF;
+      const remainingTime = isOff ? undefined : parseTime(state.remainingTime);
+      const elapsedTime = isOff ? undefined : parseTime(state.elapsedTime);
+      const startTime = parseTime(state.startTime);
 
       const ecoFeedback = state.ecoFeedback || {};
 
@@ -199,6 +213,21 @@ export const fetchDevices = async () => {
         programPhase_localized,
         remainingTime,
         elapsedTime,
+        startTime,
+        programId: state.ProgramID?.value_raw,
+        programId_localized: state.ProgramID?.value_localized,
+        spinningSpeed: state.spinningSpeed?.value_raw,
+        dryingStep: state.dryingStep?.value_raw,
+        temperature: parseTemperatures(state.temperature),
+        targetTemperature: parseTemperatures(state.targetTemperature),
+        coreTemperature: parseTemperatures(state.coreTemperature),
+        coreTargetTemperature: parseTemperatures(state.coreTargetTemperature),
+        signalInfo: state.signalInfo,
+        signalFailure: state.signalFailure,
+        signalDoor: state.signalDoor,
+        fullRemoteControl: state.remoteEnable?.fullRemoteControl,
+        smartGrid: state.remoteEnable?.smartGrid,
+        mobileStart: state.remoteEnable?.mobileStart,
         ecoFeedback,
         fillingLevels
       });
